@@ -133,7 +133,14 @@ BOOL APIENTRY DllMain(HANDLE handle, DWORD reason, LPVOID reserved) {
         AllocateBuffer((LPVOID)halfway_module); // minhook
 
         IntegrityCheckBypass::setup_pristine_syscall();
-        IntegrityCheckBypass::hook_add_vectored_exception_handler();
+        // Skip VEH hook on Wine - causes use-after-free in ExtraContentsManager
+        {
+            auto ntdll = GetModuleHandleA("ntdll.dll");
+            bool wine = ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
+            if (!wine) {
+                IntegrityCheckBypass::hook_add_vectored_exception_handler();
+            }
+        }
         IntegrityCheckBypass::hook_rtl_exit_user_process();
 
         CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)startup_thread, handle, 0, nullptr);
